@@ -55,6 +55,35 @@ class Maze:
         if self.player_start is None:
             self.player_start = self._first_walkable_tile()
 
+        self.graph = self._build_graph()
+
+    def _build_graph(self):
+        """Builds the adjacency dictionary: tile -> list of neighbouring tiles.
+
+        Every non-wall tile is a node (floor, mud, door and house). Neighbours
+        are listed in the order up, left, down, right. A tile on the left or
+        right edge is connected to the opposite edge when that tile is not a
+        wall, which creates the tunnels automatically.
+        """
+        graph = {}
+
+        for row in range(self.rows):
+            for col in range(self.cols):
+                if self.grid[row][col] == "#":
+                    continue
+
+                neighbours = []
+                for d_row, d_col in ((-1, 0), (0, -1), (1, 0), (0, 1)):
+                    n_row = row + d_row
+                    n_col = (col + d_col) % self.cols  # wraps around for tunnels
+
+                    if 0 <= n_row < self.rows and self.grid[n_row][n_col] != "#":
+                        neighbours.append((n_row, n_col))
+
+                graph[(row, col)] = neighbours
+
+        return graph
+
     def _first_walkable_tile(self):
         """Returns the first floor or mud tile, reading from the top left."""
         for row in range(self.rows):
