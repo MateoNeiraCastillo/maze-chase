@@ -23,6 +23,7 @@ PLAYER = "#FFD23F"
 EYE_WHITE = "#FFFFFF"
 EYE_PUPIL = "#1A237E"
 HOUND = "#B266FF"
+TRACKER = "#3DDC84"
 FRIGHTENED_BODY = "#2121DE"
 FRIGHTENED_FACE = "#FFD8A8"
 FLASH_BODY = "#FFFFFF"
@@ -187,6 +188,7 @@ if __name__ == "__main__":
         ("right", 1, 0),
     ):
         make_ghost("hound", HOUND, direction, d_x, d_y)
+        make_ghost("tracker", TRACKER, direction, d_x, d_y)
         make_eyes(direction, d_x, d_y)
     make_frightened("frightened", FRIGHTENED_BODY, FRIGHTENED_FACE)
     make_frightened("frightened_flash", FLASH_BODY, FLASH_FACE)

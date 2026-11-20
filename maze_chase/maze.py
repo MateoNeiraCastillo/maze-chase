@@ -56,6 +56,7 @@ class Maze:
             self.player_start = self._first_walkable_tile()
 
         self.ghost_start = self._tile_above_door(path)
+        self.house_slots = self._house_slots()
         self.graph = self._build_graph()
 
     def _build_graph(self):
@@ -93,6 +94,18 @@ class Maze:
                 if self.grid[row][col] == "-":
                     return row - 1, col
         raise ValueError(f"{path}: the map has no ghost house door ('-').")
+
+    def _house_slots(self):
+        """Three tiles in the middle row of the house (centre, left, right)
+        where the ghosts wait or regenerate."""
+        rows = sorted({row for row, _ in self.house})
+        middle = rows[len(rows) // 2]
+        cols = sorted(col for row, col in self.house if row == middle)
+        return [
+            (middle, cols[(len(cols) - 1) // 2]),
+            (middle, cols[1]),
+            (middle, cols[-2]),
+        ]
 
     def _first_walkable_tile(self):
         """Returns the first floor or mud tile, reading from the top left."""

@@ -1,14 +1,17 @@
-from maze_chase.ghosts import Hound
+from collections import deque
+
+from maze_chase.ghosts import Hound, Tracker
 from maze_chase.map import draw_maze, tile_image
 from maze_chase.modes import (
     EATEN,
     FLASH_SECONDS,
     FRIGHTENED,
     FRIGHTENED_SECONDS,
+    LEAVING,
     LEVEL_1_SCHEDULE,
     ModeSchedule,
 )
-from maze_chase.pathfinding import bfs_distances
+from maze_chase.pathfinding import HouseRoutes
 from maze_chase.player import Player
 
 TICK_MS = 150  # duration of one tick in milliseconds
@@ -17,6 +20,12 @@ DOT_POINTS = 10
 POWER_POINTS = 50
 FIRST_GHOST_POINTS = 200  # doubles for each ghost eaten with the same pellet
 START_LIVES = 3
+
+# Dots the player must eat before each ghost in the house leaves
+# (first ghost in the queue, second, third), as in the original Pac-Man.
+RELEASE_DOTS = [0, 30, 60]
+# If the player eats nothing for this long, the next ghost leaves anyway.
+IDLE_RELEASE_SECONDS = 4
 
 # Keyboard key names (from tkinter) mapped to directions.
 KEYS = {"Up": "up", "Down": "down", "Left": "left", "Right": "right"}
@@ -34,13 +43,18 @@ class Game:
         self.maze = maze
         self.player = Player(maze.player_start)
 
-        # BFS from the ghosts' start tile, computed once per level: the eyes
-        # of an eaten ghost use it to go back home.
-        home_map = bfs_distances(maze, maze.ghost_start)
-        self.ghosts = [Hound(maze.ghost_start, home_map)]
+        # BFS maps computed once per level, used by the ghosts to go back
+        # home when eaten and to get in and out of the house.
+        routes = HouseRoutes(maze)
+        centre = maze.house_slots[0]
+        self.ghosts = [
+            Hound(maze.ghost_start, centre, routes),  # starts outside
+            Tracker(centre, centre, routes),  # starts inside the house
+        ]
 
         self.modes = ModeSchedule(LEVEL_1_SCHEDULE, TICK_MS)
         self._apply_mode(reverse=False)
+        self._reset_house()
         self.frightened_ticks = 0  # ticks left of frightened mode
         self.ghosts_eaten = 0  # ghosts eaten with the current pellet
 
@@ -62,8 +76,9 @@ class Game:
     def tick(self):
         """One step of the game, called by the board timer.
 
-        Order: move the player, check collisions, update the modes, move the
-        ghosts, check collisions again, redraw, check if the level is complete.
+        Order: move the player, check collisions, update the modes and the
+        house, move the ghosts, check collisions again, redraw, check if the
+        level is complete.
         """
         old_positions = [self.player.pos] + [g.pos for g in self.ghosts]
 
@@ -75,12 +90,13 @@ class Game:
                 return
 
         self._update_modes()
+        self._update_house()
 
         for ghost in self.ghosts:
             ghost_from = ghost.pos
             ghost.update(self.maze, self.player)
-            if ghost.mode == EATEN and ghost.is_home:
-                ghost.set_mode(self.modes.mode, reverse=False)  # regenerated
+            if ghost.mode == LEAVING and ghost.pos == self.maze.ghost_start:
+                ghost.set_mode(self.modes.mode, reverse=False)  # out of the house
             if self._collides(player_from, ghost, ghost_from) and self._hit(
                 ghost, old_positions
             ):
@@ -104,6 +120,28 @@ class Game:
         elif self.modes.tick():
             self._apply_mode()
 
+    def _reset_house(self):
+        """The ghosts that start inside the house wait in a FIFO queue, each
+        one with the number of dots the player must eat before it leaves."""
+        inside = [g for g in self.ghosts if g.starts_inside]
+        self.house_queue = deque(zip(inside, RELEASE_DOTS))
+        self.dots_counter = 0  # dots eaten since the last ghost left
+        self.idle_ticks = 0  # ticks since the player last ate something
+
+    def _update_house(self):
+        """Lets the first ghost of the queue out when the player has eaten
+        enough dots, or when the player has not eaten anything for a while."""
+        self.idle_ticks += 1
+        if not self.house_queue:
+            return
+        ghost, dots_needed = self.house_queue[0]
+        idle = self.idle_ticks >= seconds_to_ticks(IDLE_RELEASE_SECONDS)
+        if self.dots_counter >= dots_needed or idle:
+            self.house_queue.popleft()
+            ghost.mode = LEAVING
+            self.dots_counter = 0
+            self.idle_ticks = 0
+
     def _collides(self, player_from, ghost, ghost_from=None):
         """True if the ghost and the player are on the same tile, or if they
         swapped tiles in the same tick (they would pass through each other)."""
@@ -124,8 +162,8 @@ class Game:
             ghost.set_mode(EATEN, reverse=False)
             self._show_status()
             return False
-        if ghost.mode == EATEN:
-            return False  # eyes are harmless
+        if not ghost.is_active:
+            return False  # eyes and ghosts in the house are harmless
         self._lose_life(old_positions)
         return True
 
@@ -139,6 +177,7 @@ class Game:
         self.modes.reset()
         self.frightened_ticks = 0
         self._apply_mode(reverse=False)
+        self._reset_house()
         self._redraw(old_positions)
 
         if self.lives == 0:
@@ -148,19 +187,18 @@ class Game:
             self._show_status()
 
     def _apply_mode(self, reverse=True):
-        """Gives the current mode of the schedule to every ghost that is
-        not eaten."""
+        """Gives the current mode of the schedule to every active ghost."""
         for ghost in self.ghosts:
-            if ghost.mode != EATEN:
+            if ghost.is_active:
                 ghost.set_mode(self.modes.mode, reverse)
 
     def _frighten(self):
-        """A power pellet frightens every ghost that is not eaten. Eating
-        another pellet restarts the time and the points chain."""
+        """A power pellet frightens every active ghost. Eating another pellet
+        restarts the time and the points chain."""
         self.frightened_ticks = seconds_to_ticks(FRIGHTENED_SECONDS)
         self.ghosts_eaten = 0
         for ghost in self.ghosts:
-            if ghost.mode != EATEN:
+            if ghost.is_active or ghost.mode == FRIGHTENED:
                 ghost.set_mode(FRIGHTENED)
 
     def _eat(self):
@@ -175,6 +213,8 @@ class Game:
             self._frighten()
         else:
             return
+        self.dots_counter += 1
+        self.idle_ticks = 0
         self._show_status()
 
     def _show_status(self):
@@ -194,7 +234,7 @@ class Game:
             self.board[row][col] = self._ghost_sprite(ghost)
 
     def _ghost_sprite(self, ghost):
-        if ghost.mode == EATEN:
+        if ghost.is_eyes:
             return f"eyes_{ghost.facing}"
         if ghost.mode == FRIGHTENED:
             flashing = self.frightened_ticks <= seconds_to_ticks(FLASH_SECONDS)

@@ -4,6 +4,9 @@ CHASE = "chase"
 SCATTER = "scatter"
 FRIGHTENED = "frightened"
 EATEN = "eaten"
+HOUSE = "house"  # waiting inside the house
+LEAVING = "leaving"  # walking out of the house
+ENTERING = "entering"  # eyes walking into the house to regenerate
 
 FRIGHTENED_SECONDS = 6
 FLASH_SECONDS = 2  # the last seconds of frightened mode, flashing

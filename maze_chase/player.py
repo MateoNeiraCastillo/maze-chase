@@ -73,3 +73,11 @@ def is_free(maze, pos):
     if not 0 <= row < maze.rows:
         return False
     return maze.grid[row][col] in " ~" and pos not in maze.house
+
+
+def direction_to(maze, pos, neighbour):
+    """The direction that leads from `pos` to the neighbouring tile."""
+    for direction in DIRECTIONS:
+        if next_tile(maze, pos, direction) == neighbour:
+            return direction
+    return None
