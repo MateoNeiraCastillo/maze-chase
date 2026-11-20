@@ -1,7 +1,7 @@
 from maze_chase.map import draw_maze, tile_image
 from maze_chase.player import Player
 
-TICK_MS = 100  # duration of one tick in milliseconds
+TICK_MS = 150  # duration of one tick in milliseconds
 
 # Keyboard key names (from tkinter) mapped to directions.
 KEYS = {"Up": "up", "Down": "down", "Left": "left", "Right": "right"}
