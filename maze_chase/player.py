@@ -67,7 +67,7 @@ def next_tile(maze, pos, direction):
 
 
 def is_free(maze, pos):
-    """True for floor and mud tiles outside the chaser house. Walls, the
+    """True for floor and mud tiles outside the ghost house. Walls, the
     door and the inside of the house are not free."""
     row, col = pos
     if not 0 <= row < maze.rows:

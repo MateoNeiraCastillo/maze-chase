@@ -2,6 +2,11 @@ from collections import deque
 
 CHASE = "chase"
 SCATTER = "scatter"
+FRIGHTENED = "frightened"
+EATEN = "eaten"
+
+FRIGHTENED_SECONDS = 6
+FLASH_SECONDS = 2  # the last seconds of frightened mode, flashing
 
 # (mode, seconds) pairs from the original Pac-Man, level 1.
 # None means the mode lasts forever.
@@ -18,7 +23,7 @@ LEVEL_1_SCHEDULE = [
 
 
 class ModeSchedule:
-    """Decides when all chasers switch between chase and scatter.
+    """Decides when all ghosts switch between chase and scatter.
 
     The schedule is a FIFO queue of (mode, duration) pairs: when the current
     duration runs out, the next pair is taken from the front of the queue.

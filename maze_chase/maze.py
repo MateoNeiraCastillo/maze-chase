@@ -2,7 +2,7 @@ class Maze:
     """Loads a level from a text file and stores its terrain.
 
     The grid only keeps the terrain: '#' wall, ' ' floor, '~' mud, '-' door.
-    Dots, power pellets, the player start and the chaser house are stored
+    Dots, power pellets, the player start and the ghost house are stored
     separately.
     """
 
@@ -50,13 +50,12 @@ class Maze:
             self.grid.append(grid_row)
 
         if not self.house:
-            raise ValueError(f"{path}: the map has no chaser house ('H').")
+            raise ValueError(f"{path}: the map has no ghost house ('H').")
 
         if self.player_start is None:
             self.player_start = self._first_walkable_tile()
 
-        self.chaser_start = self._tile_above_door(path)
-
+        self.ghost_start = self._tile_above_door(path)
         self.graph = self._build_graph()
 
     def _build_graph(self):
@@ -88,12 +87,12 @@ class Maze:
 
     def _tile_above_door(self, path):
         """Returns the tile just above the leftmost door tile of the house.
-        Chasers appear there."""
+        Ghosts appear there."""
         for row in range(self.rows):
             for col in range(self.cols):
                 if self.grid[row][col] == "-":
                     return row - 1, col
-        raise ValueError(f"{path}: the map has no chaser house door ('-').")
+        raise ValueError(f"{path}: the map has no ghost house door ('-').")
 
     def _first_walkable_tile(self):
         """Returns the first floor or mud tile, reading from the top left."""

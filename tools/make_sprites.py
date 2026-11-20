@@ -23,6 +23,10 @@ PLAYER = "#FFD23F"
 EYE_WHITE = "#FFFFFF"
 EYE_PUPIL = "#1A237E"
 HOUND = "#B266FF"
+FRIGHTENED_BODY = "#2121DE"
+FRIGHTENED_FACE = "#FFD8A8"
+FLASH_BODY = "#FFFFFF"
+FLASH_FACE = "#E5383B"
 
 IMG_DIR = Path(__file__).resolve().parent.parent / "img"
 
@@ -100,9 +104,8 @@ def make_player(direction, mouth_angle):
     save(image, f"player_{direction}")
 
 
-def make_chaser(name, color, direction, d_x, d_y):
-    """A chaser: a ghost silhouette whose eyes look towards `direction`."""
-    image, draw = new_tile()
+def draw_ghost_body(draw, color):
+    """The ghost silhouette: a round head, a body and a wavy bottom."""
     m = 2 * SCALE  # margin around the body
     top, bottom = m, S - m
     left, right = m, S - m
@@ -125,7 +128,9 @@ def make_chaser(name, color, direction, d_x, d_y):
             fill=color,
         )
 
-    # Eyes: white circles with the pupils moved towards the direction.
+
+def draw_eyes(draw, d_x, d_y):
+    """White eyes with the pupils moved towards the direction (d_x, d_y)."""
     for eye_x in (S * 0.36, S * 0.64):
         eye_y = S * 0.42
         r = 3.5 * SCALE
@@ -134,7 +139,34 @@ def make_chaser(name, color, direction, d_x, d_y):
         px, py = eye_x + d_x * 1.5 * SCALE, eye_y + d_y * 1.5 * SCALE
         draw.ellipse([px - p, py - p, px + p, py + p], fill=EYE_PUPIL)
 
+
+def make_ghost(name, color, direction, d_x, d_y):
+    """A ghost whose eyes look towards `direction`."""
+    image, draw = new_tile()
+    draw_ghost_body(draw, color)
+    draw_eyes(draw, d_x, d_y)
     save(image, f"{name}_{direction}")
+
+
+def make_eyes(direction, d_x, d_y):
+    """Only the eyes: an eaten ghost going back home."""
+    image, draw = new_tile()
+    draw_eyes(draw, d_x, d_y)
+    save(image, f"eyes_{direction}")
+
+
+def make_frightened(name, body, face):
+    """A frightened ghost: plain body, small eyes and a zigzag mouth."""
+    image, draw = new_tile()
+    draw_ghost_body(draw, body)
+    r = 1.8 * SCALE
+    for eye_x in (S * 0.38, S * 0.62):
+        draw.ellipse([eye_x - r, S * 0.40 - r, eye_x + r, S * 0.40 + r], fill=face)
+    mouth = [
+        (S * (0.25 + 0.1 * i), S * (0.66 if i % 2 == 0 else 0.60)) for i in range(6)
+    ]
+    draw.line(mouth, fill=face, width=int(1.5 * SCALE))
+    save(image, name)
 
 
 if __name__ == "__main__":
@@ -154,5 +186,8 @@ if __name__ == "__main__":
         ("left", -1, 0),
         ("right", 1, 0),
     ):
-        make_chaser("hound", HOUND, direction, d_x, d_y)
+        make_ghost("hound", HOUND, direction, d_x, d_y)
+        make_eyes(direction, d_x, d_y)
+    make_frightened("frightened", FRIGHTENED_BODY, FRIGHTENED_FACE)
+    make_frightened("frightened_flash", FLASH_BODY, FLASH_FACE)
     print(f"Sprites saved in {IMG_DIR}")
