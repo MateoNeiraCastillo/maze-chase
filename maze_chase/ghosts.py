@@ -1,21 +1,30 @@
 import random
 
+from maze_chase.modes import SCATTER
 from maze_chase.player import DIRECTIONS, OPPOSITE, is_free, next_tile
+
+# Order used to break ties when two directions are equally good
+# (the same order as in the original Pac-Man).
+TIE_ORDER = ["up", "left", "down", "right"]
 
 
 class Chaser:
     """Base class for all chasers.
 
     Every chaser moves like the player (speed accumulator, one tile at a
-    time) and never turns back unless it is in a dead end. Subclasses only
-    decide which direction to take, in `choose_direction`.
+    time) and never turns back unless it is in a dead end or its mode
+    changes. In scatter mode all chasers behave the same way (they patrol
+    their corner); in chase mode each subclass decides what to do in
+    `chase_direction`.
     """
 
     NAME = "chaser"  # used for the sprite names, e.g. "hound_left"
     SPEED = 0.75
+    CORNER = "top_left"  # corner patrolled in scatter mode
 
     def __init__(self, start):
         self.start = start
+        self.mode = SCATTER
         self.reset()
 
     def reset(self):
@@ -24,6 +33,14 @@ class Chaser:
         self.direction: str | None = None
         self.facing = "left"
         self.progress = 0.0
+        self.must_reverse = False
+
+    def set_mode(self, mode, reverse=True):
+        """Changes the mode. By default the chaser turns back, which shows
+        the player that the mode has changed."""
+        if mode != self.mode and reverse:
+            self.must_reverse = True
+        self.mode = mode
 
     def update(self, maze, player):
         """Advances the chaser one tick. Returns True if it changed tile."""
@@ -32,7 +49,12 @@ class Chaser:
             return False
         self.progress -= 1
 
-        direction = self.choose_direction(maze, player)
+        direction = self._reverse_direction(maze)
+        if direction is None:
+            if self.mode == SCATTER:
+                direction = self.greedy_direction(maze, self.corner_target(maze))
+            else:
+                direction = self.chase_direction(maze, player)
         if direction is None:
             return False
 
@@ -40,6 +62,16 @@ class Chaser:
         self.facing = direction
         self.pos = next_tile(maze, self.pos, direction)
         return True
+
+    def _reverse_direction(self, maze):
+        """The opposite direction if the chaser has to turn back, else None."""
+        if not self.must_reverse:
+            return None
+        self.must_reverse = False
+        if self.direction is None:
+            return None
+        back = OPPOSITE[self.direction]
+        return back if is_free(maze, next_tile(maze, self.pos, back)) else None
 
     def options(self, maze):
         """Directions the chaser can take: free tiles, without turning back.
@@ -50,7 +82,28 @@ class Chaser:
         ]
         return forward or free
 
-    def choose_direction(self, maze, player):
+    def greedy_direction(self, maze, target):
+        """Greedy choice (as in the original Pac-Man): the option whose next
+        tile is closest to `target` in a straight line. O(1) per decision."""
+        best, best_distance = None, None
+        for direction in TIE_ORDER:
+            if direction not in self.options(maze):
+                continue
+            row, col = next_tile(maze, self.pos, direction)
+            # Squared distance: same order as the real distance, no sqrt needed.
+            distance = (row - target[0]) ** 2 + (col - target[1]) ** 2
+            if best_distance is None or distance < best_distance:
+                best, best_distance = direction, distance
+        return best
+
+    def corner_target(self, maze):
+        """A tile just outside the map, next to this chaser's corner. It can
+        never be reached, so the chaser keeps patrolling around its corner."""
+        row = -2 if self.CORNER.startswith("top") else maze.rows + 1
+        col = 0 if self.CORNER.endswith("left") else maze.cols - 1
+        return row, col
+
+    def chase_direction(self, maze, player):
         raise NotImplementedError
 
     @property
@@ -64,8 +117,9 @@ class Hound(Chaser):
 
     NAME = "hound"
     SPEED = 0.85
+    CORNER = "top_left"
 
-    def choose_direction(self, maze, player):
+    def chase_direction(self, maze, player):
         target = self._next_trail_tile(player.trail)
         if target is not None:
             for direction in DIRECTIONS:

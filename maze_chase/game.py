@@ -1,5 +1,6 @@
 from maze_chase.ghosts import Hound
 from maze_chase.map import draw_maze, tile_image
+from maze_chase.modes import LEVEL_1_SCHEDULE, ModeSchedule
 from maze_chase.player import Player
 
 TICK_MS = 150  # duration of one tick in milliseconds
@@ -20,6 +21,8 @@ class Game:
         self.maze = maze
         self.player = Player(maze.player_start)
         self.chasers = [Hound(maze.chaser_start)]
+        self.modes = ModeSchedule(LEVEL_1_SCHEDULE, TICK_MS)
+        self._apply_mode(reverse=False)
         self.score = 0
         self.lives = START_LIVES
 
@@ -38,8 +41,8 @@ class Game:
     def tick(self):
         """One step of the game, called by the board timer.
 
-        Order: move the player, check collisions, move the chasers, check
-        collisions again, redraw, check if the level is complete.
+        Order: move the player, check collisions, update the mode, move the
+        chasers, check collisions again, redraw, check if the level is complete.
         """
         old_positions = [self.player.pos] + [c.pos for c in self.chasers]
 
@@ -49,6 +52,9 @@ class Game:
         if self._caught(player_from):
             self._lose_life(old_positions)
             return
+
+        if self.modes.tick():
+            self._apply_mode()
 
         for chaser in self.chasers:
             chaser_from = chaser.pos
@@ -90,6 +96,8 @@ class Game:
         self.player.reset()
         for chaser in self.chasers:
             chaser.reset()
+        self.modes.reset()
+        self._apply_mode(reverse=False)
         self._redraw(old_positions)
 
         if self.lives == 0:
@@ -97,6 +105,11 @@ class Game:
             self.board.print(f"Game Over   Score: {self.score}")
         else:
             self._show_status()
+
+    def _apply_mode(self, reverse=True):
+        """Gives the current mode of the schedule to every chaser."""
+        for chaser in self.chasers:
+            chaser.set_mode(self.modes.mode, reverse)
 
     def _eat(self):
         """Eats the dot or power pellet on the player's tile, if any."""
