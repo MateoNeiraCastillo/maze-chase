@@ -55,6 +55,8 @@ class Maze:
         if self.player_start is None:
             self.player_start = self._first_walkable_tile()
 
+        self.chaser_start = self._tile_above_door(path)
+
         self.graph = self._build_graph()
 
     def _build_graph(self):
@@ -83,6 +85,15 @@ class Maze:
                 graph[(row, col)] = neighbours
 
         return graph
+
+    def _tile_above_door(self, path):
+        """Returns the tile just above the leftmost door tile of the house.
+        Chasers appear there."""
+        for row in range(self.rows):
+            for col in range(self.cols):
+                if self.grid[row][col] == "-":
+                    return row - 1, col
+        raise ValueError(f"{path}: the map has no chaser house door ('-').")
 
     def _first_walkable_tile(self):
         """Returns the first floor or mud tile, reading from the top left."""

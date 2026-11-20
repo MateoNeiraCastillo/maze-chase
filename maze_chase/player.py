@@ -1,3 +1,5 @@
+from collections import deque
+
 # Row and column change for each direction.
 DIRECTIONS = {
     "up": (-1, 0),
@@ -5,6 +7,10 @@ DIRECTIONS = {
     "left": (0, -1),
     "right": (0, 1),
 }
+
+OPPOSITE = {"up": "down", "down": "up", "left": "right", "right": "left"}
+
+TRAIL_LENGTH = 40  # how many of the player's last tiles are remembered
 
 
 class Player:
@@ -17,11 +23,18 @@ class Player:
     SPEED = 0.8  # tiles per tick
 
     def __init__(self, start):
-        self.pos = start
+        self.start = start
+        self.reset()
+
+    def reset(self):
+        """Puts the player back at its start tile, stopped."""
+        self.pos = self.start
         self.direction: str | None = None  # current direction, None while stopped
         self.next_direction: str | None = None  # buffered turn
         self.facing = "left"  # direction of the sprite
         self.progress = 0.0  # speed accumulator
+        # Last tiles visited, oldest first. When full, the oldest is dropped.
+        self.trail = deque([self.start], maxlen=TRAIL_LENGTH)
 
     def update(self, maze):
         """Advances the player one tick. Returns True if it changed tile."""
@@ -35,21 +48,28 @@ class Player:
             self.next_direction = None
 
         if self.direction and self._can_move(maze, self.direction):
-            self.pos = self._next_tile(maze, self.direction)
+            self.pos = next_tile(maze, self.pos, self.direction)
             self.facing = self.direction
+            self.trail.append(self.pos)
             return True
 
         return False
 
-    def _next_tile(self, maze, direction):
-        d_row, d_col = DIRECTIONS[direction]
-        row, col = self.pos
-        return row + d_row, (col + d_col) % maze.cols  # wraps around for tunnels
-
     def _can_move(self, maze, direction):
-        """The player can walk on floor and mud, but not on walls, the door
-        or inside the chaser house."""
-        row, col = self._next_tile(maze, direction)
-        if not 0 <= row < maze.rows:
-            return False
-        return maze.grid[row][col] in " ~" and (row, col) not in maze.house
+        return is_free(maze, next_tile(maze, self.pos, direction))
+
+
+def next_tile(maze, pos, direction):
+    """The tile reached from `pos` moving one step in `direction`."""
+    d_row, d_col = DIRECTIONS[direction]
+    row, col = pos
+    return row + d_row, (col + d_col) % maze.cols  # wraps around for tunnels
+
+
+def is_free(maze, pos):
+    """True for floor and mud tiles outside the chaser house. Walls, the
+    door and the inside of the house are not free."""
+    row, col = pos
+    if not 0 <= row < maze.rows:
+        return False
+    return maze.grid[row][col] in " ~" and pos not in maze.house

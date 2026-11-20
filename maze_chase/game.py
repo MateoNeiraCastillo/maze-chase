@@ -1,3 +1,4 @@
+from maze_chase.ghosts import Hound
 from maze_chase.map import draw_maze, tile_image
 from maze_chase.player import Player
 
@@ -5,6 +6,7 @@ TICK_MS = 150  # duration of one tick in milliseconds
 
 DOT_POINTS = 10
 POWER_POINTS = 50
+START_LIVES = 3
 
 # Keyboard key names (from tkinter) mapped to directions.
 KEYS = {"Up": "up", "Down": "down", "Left": "left", "Right": "right"}
@@ -17,10 +19,12 @@ class Game:
         self.board = board
         self.maze = maze
         self.player = Player(maze.player_start)
+        self.chasers = [Hound(maze.chaser_start)]
         self.score = 0
+        self.lives = START_LIVES
 
         draw_maze(board, maze)
-        self._draw_player()
+        self._draw_actors()
         self._show_status()
 
         board.on_key_press = self.on_key_press
@@ -32,17 +36,67 @@ class Game:
             self.player.next_direction = KEYS[key]
 
     def tick(self):
-        """One step of the game, called by the board timer."""
-        old_pos = self.player.pos
+        """One step of the game, called by the board timer.
+
+        Order: move the player, check collisions, move the chasers, check
+        collisions again, redraw, check if the level is complete.
+        """
+        old_positions = [self.player.pos] + [c.pos for c in self.chasers]
+
+        player_from = self.player.pos
         if self.player.update(self.maze):
-            row, col = old_pos
-            self.board[row][col] = tile_image(self.maze, row, col)
             self._eat()
-        self._draw_player()
+        if self._caught(player_from):
+            self._lose_life(old_positions)
+            return
+
+        for chaser in self.chasers:
+            chaser_from = chaser.pos
+            chaser.update(self.maze, self.player)
+            if self._caught(player_from, chaser, chaser_from):
+                self._lose_life(old_positions)
+                return
+
+        self._redraw(old_positions)
 
         if not self.maze.dots and not self.maze.power_pellets:
             self.board.stop_timer()
             self.board.print(f"Level complete!   Score: {self.score}")
+
+    def _caught(self, player_from, chaser=None, chaser_from=None):
+        """Checks if a chaser caught the player.
+
+        A chaser catches the player when both are on the same tile, or when
+        they swap tiles in the same tick (they would pass through each other).
+        """
+        chasers = [chaser] if chaser else self.chasers
+        for c in chasers:
+            same_tile = c.pos == self.player.pos
+            swapped = (
+                chaser_from is not None
+                and c.pos == player_from
+                and chaser_from == self.player.pos
+            )
+            if same_tile or swapped:
+                return True
+        return False
+
+    def _lose_life(self, old_positions):
+        """Takes a life and puts everyone back at their start tiles."""
+        old_positions = (
+            old_positions + [self.player.pos] + [c.pos for c in self.chasers]
+        )
+        self.lives -= 1
+        self.player.reset()
+        for chaser in self.chasers:
+            chaser.reset()
+        self._redraw(old_positions)
+
+        if self.lives == 0:
+            self.board.stop_timer()
+            self.board.print(f"Game Over   Score: {self.score}")
+        else:
+            self._show_status()
 
     def _eat(self):
         """Eats the dot or power pellet on the player's tile, if any."""
@@ -58,8 +112,17 @@ class Game:
         self._show_status()
 
     def _show_status(self):
-        self.board.print(f"Score: {self.score}")
+        self.board.print(f"Score: {self.score}   Lives: {'♥' * self.lives}")
 
-    def _draw_player(self):
+    def _redraw(self, old_positions):
+        """Restores the tiles the actors left, then draws the actors."""
+        for row, col in old_positions:
+            self.board[row][col] = tile_image(self.maze, row, col)
+        self._draw_actors()
+
+    def _draw_actors(self):
         row, col = self.player.pos
         self.board[row][col] = f"player_{self.player.facing}"
+        for chaser in self.chasers:
+            row, col = chaser.pos
+            self.board[row][col] = chaser.sprite

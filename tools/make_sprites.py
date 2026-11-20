@@ -20,6 +20,9 @@ DOOR = "#F48FB1"
 MUD = "#5A3A1E"
 MUD_SPOTS = "#7A5230"
 PLAYER = "#FFD23F"
+EYE_WHITE = "#FFFFFF"
+EYE_PUPIL = "#1A237E"
+HOUND = "#B266FF"
 
 IMG_DIR = Path(__file__).resolve().parent.parent / "img"
 
@@ -97,6 +100,43 @@ def make_player(direction, mouth_angle):
     save(image, f"player_{direction}")
 
 
+def make_chaser(name, color, direction, d_x, d_y):
+    """A chaser: a ghost silhouette whose eyes look towards `direction`."""
+    image, draw = new_tile()
+    m = 2 * SCALE  # margin around the body
+    top, bottom = m, S - m
+    left, right = m, S - m
+    radius = (right - left) / 2
+
+    # Head (half circle) and body.
+    draw.pieslice([left, top, right, top + 2 * radius], start=180, end=360, fill=color)
+    draw.rectangle([left, top + radius, right, bottom - 3 * SCALE], fill=color)
+
+    # Wavy bottom made of three triangles.
+    width = (right - left) / 3
+    for i in range(3):
+        x = left + i * width
+        draw.polygon(
+            [
+                (x, bottom - 3 * SCALE),
+                (x + width, bottom - 3 * SCALE),
+                (x + width / 2, bottom),
+            ],
+            fill=color,
+        )
+
+    # Eyes: white circles with the pupils moved towards the direction.
+    for eye_x in (S * 0.36, S * 0.64):
+        eye_y = S * 0.42
+        r = 3.5 * SCALE
+        draw.ellipse([eye_x - r, eye_y - r, eye_x + r, eye_y + r], fill=EYE_WHITE)
+        p = 1.8 * SCALE
+        px, py = eye_x + d_x * 1.5 * SCALE, eye_y + d_y * 1.5 * SCALE
+        draw.ellipse([px - p, py - p, px + p, py + p], fill=EYE_PUPIL)
+
+    save(image, f"{name}_{direction}")
+
+
 if __name__ == "__main__":
     IMG_DIR.mkdir(exist_ok=True)
     for mask in range(16):
@@ -108,4 +148,11 @@ if __name__ == "__main__":
     # Angles start at 3 o'clock and grow clockwise.
     for direction, angle in (("right", 0), ("down", 90), ("left", 180), ("up", 270)):
         make_player(direction, angle)
+    for direction, d_x, d_y in (
+        ("up", 0, -1),
+        ("down", 0, 1),
+        ("left", -1, 0),
+        ("right", 1, 0),
+    ):
+        make_chaser("hound", HOUND, direction, d_x, d_y)
     print(f"Sprites saved in {IMG_DIR}")
