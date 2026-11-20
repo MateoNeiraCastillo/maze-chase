@@ -1,4 +1,4 @@
-"""Generates the terrain sprites used by the game and saves them in img/.
+"""Generates the sprites used by the game and saves them in img/.
 
 Run it from the project root:  python3 tools/make_sprites.py
 Requires Pillow (pip install pillow). The game itself does not need Pillow.
@@ -19,6 +19,7 @@ DOT = "#FFD8A8"
 DOOR = "#F48FB1"
 MUD = "#5A3A1E"
 MUD_SPOTS = "#7A5230"
+PLAYER = "#FFD23F"
 
 IMG_DIR = Path(__file__).resolve().parent.parent / "img"
 
@@ -32,7 +33,7 @@ def new_tile(color=BACKGROUND):
 
 
 def save(image, name):
-    image.resize((TILE, TILE), Image.LANCZOS).save(IMG_DIR / f"{name}.png")
+    image.resize((TILE, TILE), Image.Resampling.LANCZOS).save(IMG_DIR / f"{name}.png")
 
 
 def make_wall(mask):
@@ -83,6 +84,19 @@ def make_mud():
     save(image, "mud")
 
 
+def make_player(direction, mouth_angle):
+    """The player: a yellow circle with its mouth facing `direction`."""
+    image, draw = new_tile()
+    margin = 2 * SCALE
+    draw.pieslice(
+        [margin, margin, S - margin, S - margin],
+        start=mouth_angle + 35,
+        end=mouth_angle - 35 + 360,
+        fill=PLAYER,
+    )
+    save(image, f"player_{direction}")
+
+
 if __name__ == "__main__":
     IMG_DIR.mkdir(exist_ok=True)
     for mask in range(16):
@@ -91,4 +105,7 @@ if __name__ == "__main__":
     make_power()
     make_door()
     make_mud()
+    # Angles start at 3 o'clock and grow clockwise.
+    for direction, angle in (("right", 0), ("down", 90), ("left", 180), ("up", 270)):
+        make_player(direction, angle)
     print(f"Sprites saved in {IMG_DIR}")
