@@ -1,0 +1,94 @@
+"""Generates the terrain sprites used by the game and saves them in img/.
+
+Run it from the project root:  python3 tools/make_sprites.py
+Requires Pillow (pip install pillow). The game itself does not need Pillow.
+"""
+
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+TILE = 24  # final sprite size in pixels
+SCALE = 4  # drawn 4x bigger and shrunk, for smooth edges
+S = TILE * SCALE
+
+BACKGROUND = "#05060F"
+WALL_FILL = "#0B1440"
+WALL_BORDER = "#2D5BFF"
+DOT = "#FFD8A8"
+DOOR = "#F48FB1"
+MUD = "#5A3A1E"
+MUD_SPOTS = "#7A5230"
+
+IMG_DIR = Path(__file__).resolve().parent.parent / "img"
+
+# Bit used for each neighbour that is also a wall.
+UP, RIGHT, DOWN, LEFT = 1, 2, 4, 8
+
+
+def new_tile(color=BACKGROUND):
+    image = Image.new("RGB", (S, S), color)
+    return image, ImageDraw.Draw(image)
+
+
+def save(image, name):
+    image.resize((TILE, TILE), Image.LANCZOS).save(IMG_DIR / f"{name}.png")
+
+
+def make_wall(mask):
+    """A wall tile. The border is drawn only on the sides that face a
+    non-wall tile, so neighbouring walls merge into one continuous wall."""
+    image, draw = new_tile(WALL_FILL)
+    width = 3 * SCALE
+
+    if not mask & UP:
+        draw.rectangle([0, 0, S, width], fill=WALL_BORDER)
+    if not mask & RIGHT:
+        draw.rectangle([S - width, 0, S, S], fill=WALL_BORDER)
+    if not mask & DOWN:
+        draw.rectangle([0, S - width, S, S], fill=WALL_BORDER)
+    if not mask & LEFT:
+        draw.rectangle([0, 0, width, S], fill=WALL_BORDER)
+
+    save(image, f"wall_{mask}")
+
+
+def make_dot():
+    image, draw = new_tile()
+    r = 2.5 * SCALE
+    draw.ellipse([S / 2 - r, S / 2 - r, S / 2 + r, S / 2 + r], fill=DOT)
+    save(image, "dot")
+
+
+def make_power():
+    image, draw = new_tile()
+    r = 7 * SCALE
+    draw.ellipse([S / 2 - r, S / 2 - r, S / 2 + r, S / 2 + r], fill=DOT)
+    save(image, "power")
+
+
+def make_door():
+    image, draw = new_tile()
+    draw.rectangle([0, S / 2 - 2 * SCALE, S, S / 2 + 2 * SCALE], fill=DOOR)
+    save(image, "door")
+
+
+def make_mud():
+    image, draw = new_tile(MUD)
+    r = 2 * SCALE
+    for x, y in ((6, 6), (16, 9), (9, 17), (19, 19)):
+        draw.ellipse(
+            [x * SCALE - r, y * SCALE - r, x * SCALE + r, y * SCALE + r], fill=MUD_SPOTS
+        )
+    save(image, "mud")
+
+
+if __name__ == "__main__":
+    IMG_DIR.mkdir(exist_ok=True)
+    for mask in range(16):
+        make_wall(mask)
+    make_dot()
+    make_power()
+    make_door()
+    make_mud()
+    print(f"Sprites saved in {IMG_DIR}")
