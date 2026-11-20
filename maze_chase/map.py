@@ -2,13 +2,15 @@
 
 TILE_SIZE = 24
 BACKGROUND = "#05060F"
+TEXT_COLOR = "#FFD8A8"
+STATUS_FONT_SIZE = 24
 
 # Bit used for each neighbour that is also a wall (same as tools/make_sprites.py).
 UP, RIGHT, DOWN, LEFT = 1, 2, 4, 8
 
 
 def setup_board(board):
-    """Configures the board so the maze looks continuous (no grid lines)."""
+    """Configures the board: no grid lines and a big status bar at the top."""
     board.title = "Maze Chase"
     board.cell_size = TILE_SIZE
     board.margin = 0
@@ -16,6 +18,15 @@ def setup_board(board):
     board.cell_color = BACKGROUND
     board.margin_color = BACKGROUND
     board.grid_color = BACKGROUND
+    board.create_output(color=TEXT_COLOR, background_color=BACKGROUND)
+
+    # game2dboard puts the status bar at the bottom with small, left-aligned
+    # text and has no option to change it. We move it to the top and centre
+    # it using its internal attributes (_msgbar and _label).
+    board._msgbar.pack_configure(side="top")
+    board._msgbar._label.configure(
+        anchor="center", font=(None, STATUS_FONT_SIZE, "bold")
+    )
 
 
 def draw_maze(board, maze):
