@@ -1,7 +1,8 @@
 from collections import deque
 
-from maze_chase.ghosts import Hound, Strategist, Tracker, Trapper
+from maze_chase.levels import LEVELS
 from maze_chase.map import draw_maze, tile_image
+from maze_chase.maze import Maze
 from maze_chase.modes import (
     EATEN,
     FLASH_SECONDS,
@@ -26,6 +27,8 @@ START_LIVES = 3
 RELEASE_DOTS = [0, 30, 60]
 # If the player eats nothing for this long, the next ghost leaves anyway.
 IDLE_RELEASE_SECONDS = 4
+# Pause that shows "Level N" before each level starts.
+LEVEL_PAUSE_SECONDS = 2
 
 # Keyboard key names (from tkinter) mapped to directions.
 KEYS = {"Up": "up", "Down": "down", "Left": "left", "Right": "right"}
@@ -38,21 +41,32 @@ def seconds_to_ticks(seconds):
 class Game:
     """Holds the game state and runs one update per tick."""
 
-    def __init__(self, board, maze):
+    def __init__(self, board, levels_dir):
         self.board = board
-        self.maze = maze
-        self.player = Player(maze.player_start)
+        self.levels_dir = levels_dir
+        self.score = 0
+        self.lives = START_LIVES
+        self._start_level(0)
+
+        board.on_key_press = self.on_key_press
+        board.on_timer = self.tick
+        board.start_timer(TICK_MS)
+
+    def _start_level(self, index):
+        """Loads level `index` from the LEVELS table. The score and the
+        lives carry over from the previous level."""
+        self.level = index
+        self.maze = Maze(self.levels_dir / LEVELS[index]["map"])
+        self.player = Player(self.maze.player_start)
 
         # BFS maps computed once per level, used by the ghosts to go back
         # home when eaten and to get in and out of the house.
-        routes = HouseRoutes(maze)
-        centre, left, right = maze.house_slots
-        self.ghosts = [
-            Hound(maze.ghost_start, centre, routes),  # starts outside
-            Tracker(centre, centre, routes),  # inside, leaves first
-            Strategist(left, left, routes),  # inside, leaves second
-            Trapper(right, right, routes),  # inside, leaves third
-        ]
+        routes = HouseRoutes(self.maze)
+        centre = self.maze.house_slots[0]
+        first, *inside = LEVELS[index]["ghosts"]
+        self.ghosts = [first(self.maze.ghost_start, centre, routes)]  # starts outside
+        for ghost_class, slot in zip(inside, self.maze.house_slots):
+            self.ghosts.append(ghost_class(slot, slot, routes))  # waits inside
 
         self.modes = ModeSchedule(LEVEL_1_SCHEDULE, TICK_MS)
         self._apply_mode(reverse=False)
@@ -60,16 +74,10 @@ class Game:
         self.frightened_ticks = 0  # ticks left of frightened mode
         self.ghosts_eaten = 0  # ghosts eaten with the current pellet
 
-        self.score = 0
-        self.lives = START_LIVES
-
-        draw_maze(board, maze)
+        draw_maze(self.board, self.maze)
         self._draw_actors()
-        self._show_status()
-
-        board.on_key_press = self.on_key_press
-        board.on_timer = self.tick
-        board.start_timer(TICK_MS)
+        self.pause_ticks = seconds_to_ticks(LEVEL_PAUSE_SECONDS)
+        self.board.print(f"Level {index + 1}")
 
     def on_key_press(self, key):
         if key in KEYS:
@@ -82,6 +90,12 @@ class Game:
         house, move the ghosts, check collisions again, redraw, check if the
         level is complete.
         """
+        if self.pause_ticks > 0:  # showing "Level N"
+            self.pause_ticks -= 1
+            if self.pause_ticks == 0:
+                self._show_status()
+            return
+
         old_positions = [self.player.pos] + [g.pos for g in self.ghosts]
 
         player_from = self.player.pos
@@ -107,8 +121,15 @@ class Game:
         self._redraw(old_positions)
 
         if not self.maze.dots and not self.maze.power_pellets:
+            self._level_complete()
+
+    def _level_complete(self):
+        """Starts the next level, or ends the game after the last one."""
+        if self.level + 1 < len(LEVELS):
+            self._start_level(self.level + 1)
+        else:
             self.board.stop_timer()
-            self.board.print(f"Level complete!   Score: {self.score}")
+            self.board.print(f"You win!   Score: {self.score}")
 
     def _update_modes(self):
         """Frightened mode pauses the chase/scatter schedule. When it ends,

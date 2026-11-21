@@ -3,6 +3,7 @@ from pathlib import Path
 from game2dboard import Board
 
 from maze_chase.game import Game
+from maze_chase.levels import LEVELS
 from maze_chase.map import setup_board
 from maze_chase.maze import Maze
 
@@ -10,11 +11,12 @@ LEVELS_DIR = Path(__file__).resolve().parent / "levels"
 
 
 def main():
-    maze = Maze(LEVELS_DIR / "level3.txt")  # temporary: level 3 has mud
+    # All levels have the same size, so the first map gives the board size.
+    first_maze = Maze(LEVELS_DIR / LEVELS[0]["map"])
 
-    board = Board(maze.rows, maze.cols)
+    board = Board(first_maze.rows, first_maze.cols)
     setup_board(board)
-    Game(board, maze)
+    Game(board, LEVELS_DIR)
     board.show()
 
 
