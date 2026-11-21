@@ -24,11 +24,12 @@ EYE_WHITE = "#FFFFFF"
 EYE_PUPIL = "#1A237E"
 HOUND = "#B266FF"
 TRACKER = "#3DDC84"
+STRATEGIST = "#C9D1E0"
+TRAPPER = "#FF4D6D"
 FRIGHTENED_BODY = "#2121DE"
 FRIGHTENED_FACE = "#FFD8A8"
 FLASH_BODY = "#FFFFFF"
 FLASH_FACE = "#E5383B"
-STRATEGIST = "#C9D1E0"
 
 IMG_DIR = Path(__file__).resolve().parent.parent / "img"
 
@@ -191,6 +192,7 @@ if __name__ == "__main__":
         make_ghost("hound", HOUND, direction, d_x, d_y)
         make_ghost("tracker", TRACKER, direction, d_x, d_y)
         make_ghost("strategist", STRATEGIST, direction, d_x, d_y)
+        make_ghost("trapper", TRAPPER, direction, d_x, d_y)
         make_eyes(direction, d_x, d_y)
     make_frightened("frightened", FRIGHTENED_BODY, FRIGHTENED_FACE)
     make_frightened("frightened_flash", FLASH_BODY, FLASH_FACE)

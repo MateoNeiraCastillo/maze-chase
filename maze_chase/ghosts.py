@@ -1,6 +1,6 @@
 from maze_chase.lcg import LCG
 from maze_chase.modes import CHASE, EATEN, ENTERING, FRIGHTENED, HOUSE, LEAVING, SCATTER
-from maze_chase.pathfinding import bfs_path, dijkstra_path
+from maze_chase.pathfinding import bfs_distances, bfs_path, dijkstra_path
 from maze_chase.player import DIRECTIONS, OPPOSITE, direction_to, is_free, next_tile
 
 # Order used to break ties when two directions are equally good
@@ -253,3 +253,41 @@ class Strategist(Ghost):
         if len(path) < 2:
             return self.random_direction(maze)
         return direction_to(maze, self.pos, path[1])
+
+
+class Trapper(Ghost):
+    """Cuts off the player's escape. It computes two BFS distance maps, one
+    from the player and one from itself, and goes to the intersection it can
+    reach before the player that is closest to the player. If there is none,
+    it chases the player directly with BFS."""
+
+    NAME = "trapper"
+    SPEED = 0.75
+    CORNER = "bottom_right"
+
+    def chase_direction(self, maze, player):
+        target = self.interception_tile(maze, player)
+        path = bfs_path(maze, self.pos, target)
+        if len(path) < 2:
+            return self.random_direction(maze)
+        return direction_to(maze, self.pos, path[1])
+
+    def interception_tile(self, maze, player):
+        """The intersection x with d_trapper(x) < d_player(x) that has the
+        smallest d_player(x), or the player's tile if there is none."""
+        from_player = bfs_distances(maze, player.pos)
+        from_trapper = bfs_distances(maze, self.pos)
+
+        best, best_distance = None, None
+        for tile in maze.intersections:
+            if tile not in from_player or tile not in from_trapper:
+                continue
+            if from_trapper[tile] < from_player[tile]:
+                if best_distance is None or from_player[tile] < best_distance:
+                    best, best_distance = tile, from_player[tile]
+
+        # Already standing on the best intersection, or none found: go for
+        # the player.
+        if best is None or best == self.pos:
+            return player.pos
+        return best

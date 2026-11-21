@@ -61,6 +61,7 @@ class Maze:
         self.ghost_start = self._tile_above_door(path)
         self.house_slots = self._house_slots()
         self.graph = self._build_graph()
+        self.intersections = self._find_intersections()
 
     def cost(self, pos):
         """Cost of moving out of a tile: MUD_COST for mud, 1 for the rest.
@@ -94,6 +95,19 @@ class Maze:
                 graph[(row, col)] = neighbours
 
         return graph
+
+    def _find_intersections(self):
+        """Tiles of the maze (outside the house) with 3 or 4 exits."""
+
+        def walkable(pos):
+            row, col = pos
+            return self.grid[row][col] in " ~" and pos not in self.house
+
+        return {
+            tile
+            for tile, neighbours in self.graph.items()
+            if walkable(tile) and sum(walkable(n) for n in neighbours) >= 3
+        }
 
     def _tile_above_door(self, path):
         """Returns the tile just above the leftmost door tile of the house.

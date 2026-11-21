@@ -1,6 +1,6 @@
 from collections import deque
 
-from maze_chase.ghosts import Hound, Strategist, Tracker
+from maze_chase.ghosts import Hound, Strategist, Tracker, Trapper
 from maze_chase.map import draw_maze, tile_image
 from maze_chase.modes import (
     EATEN,
@@ -46,11 +46,12 @@ class Game:
         # BFS maps computed once per level, used by the ghosts to go back
         # home when eaten and to get in and out of the house.
         routes = HouseRoutes(maze)
-        centre, left, _ = maze.house_slots
+        centre, left, right = maze.house_slots
         self.ghosts = [
             Hound(maze.ghost_start, centre, routes),  # starts outside
             Tracker(centre, centre, routes),  # inside, leaves first
             Strategist(left, left, routes),  # inside, leaves second
+            Trapper(right, right, routes),  # inside, leaves third
         ]
 
         self.modes = ModeSchedule(LEVEL_1_SCHEDULE, TICK_MS)
