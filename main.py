@@ -10,7 +10,7 @@ LEVELS_DIR = Path(__file__).resolve().parent / "levels"
 
 
 def main():
-    maze = Maze(LEVELS_DIR / "level1.txt")
+    maze = Maze(LEVELS_DIR / "level3.txt")  # temporary: level 3 has mud
 
     board = Board(maze.rows, maze.cols)
     setup_board(board)

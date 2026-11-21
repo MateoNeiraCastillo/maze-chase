@@ -1,3 +1,6 @@
+MUD_COST = 3  # moving out of a mud tile takes 3 times longer
+
+
 class Maze:
     """Loads a level from a text file and stores its terrain.
 
@@ -58,6 +61,12 @@ class Maze:
         self.ghost_start = self._tile_above_door(path)
         self.house_slots = self._house_slots()
         self.graph = self._build_graph()
+
+    def cost(self, pos):
+        """Cost of moving out of a tile: MUD_COST for mud, 1 for the rest.
+        It is the weight of every edge that leaves the tile."""
+        row, col = pos
+        return MUD_COST if self.grid[row][col] == "~" else 1
 
     def _build_graph(self):
         """Builds the adjacency dictionary: tile -> list of neighbouring tiles.

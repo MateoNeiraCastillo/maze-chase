@@ -1,3 +1,4 @@
+import heapq
 from collections import deque
 
 from maze_chase.player import is_free
@@ -50,6 +51,45 @@ def bfs_path(maze, start, goal):
         tile = parents[tile]
     path.reverse()
     return path
+
+
+def dijkstra_path(maze, start, goal):
+    """Cheapest path from `start` to `goal` over the free tiles, found with
+    Dijkstra's algorithm and a binary heap (heapq) as priority queue.
+
+    The weight of an edge is the cost of the tile it leaves (`maze.cost`),
+    so mud is expensive. Returns (path, total cost); the path is empty if
+    the goal cannot be reached. Cost: O((V + E) log V).
+    """
+    distances = {start: 0}
+    parents = {start: None}
+    heap = [(0, start)]  # (distance from start, tile)
+
+    while heap:
+        distance, tile = heapq.heappop(heap)
+        if tile == goal:
+            break
+        if distance > distances[tile]:
+            continue  # an old, longer entry for this tile
+        for neighbour in maze.graph[tile]:
+            if not is_free(maze, neighbour):
+                continue
+            new_distance = distance + maze.cost(tile)
+            if neighbour not in distances or new_distance < distances[neighbour]:
+                distances[neighbour] = new_distance
+                parents[neighbour] = tile
+                heapq.heappush(heap, (new_distance, neighbour))
+
+    if goal not in parents:
+        return [], None
+
+    path = []
+    tile = goal
+    while tile is not None:  # walk back from the goal using the parents
+        path.append(tile)
+        tile = parents[tile]
+    path.reverse()
+    return path, distances[goal]
 
 
 def in_house_area(maze, tile):

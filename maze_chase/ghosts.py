@@ -1,6 +1,6 @@
 from maze_chase.lcg import LCG
 from maze_chase.modes import CHASE, EATEN, ENTERING, FRIGHTENED, HOUSE, LEAVING, SCATTER
-from maze_chase.pathfinding import bfs_path
+from maze_chase.pathfinding import bfs_path, dijkstra_path
 from maze_chase.player import DIRECTIONS, OPPOSITE, direction_to, is_free, next_tile
 
 # Order used to break ties when two directions are equally good
@@ -81,11 +81,16 @@ class Ghost:
         return self.SPEED
 
     def update(self, maze, player):
-        """Advances the ghost one tick. Returns True if it changed tile."""
+        """Advances the ghost one tick. Returns True if it changed tile.
+
+        Moving out of a tile needs `maze.cost(tile)` of progress, so ghosts
+        are slower while they are on mud.
+        """
         self.progress += self.speed
-        if self.progress < 1:
+        cost = maze.cost(self.pos)
+        if self.progress < cost:
             return False
-        self.progress -= 1
+        self.progress -= cost
 
         # The eyes reached the door: they go into the house.
         if self.mode == EATEN and self.pos == self.routes.door:
@@ -229,6 +234,22 @@ class Tracker(Ghost):
 
     def chase_direction(self, maze, player):
         path = bfs_path(maze, self.pos, player.pos)
+        if len(path) < 2:
+            return self.random_direction(maze)
+        return direction_to(maze, self.pos, path[1])
+
+
+class Strategist(Ghost):
+    """Takes the cheapest path to the player, found with Dijkstra: mud tiles
+    cost more, so it goes around them when the detour is cheaper. Like the
+    Tracker, it may turn back."""
+
+    NAME = "strategist"
+    SPEED = 0.75
+    CORNER = "bottom_left"
+
+    def chase_direction(self, maze, player):
+        path, _ = dijkstra_path(maze, self.pos, player.pos)
         if len(path) < 2:
             return self.random_direction(maze)
         return direction_to(maze, self.pos, path[1])

@@ -37,23 +37,31 @@ class Player:
         self.trail = deque([self.start], maxlen=TRAIL_LENGTH)
 
     def update(self, maze):
-        """Advances the player one tick. Returns True if it changed tile."""
+        """Advances the player one tick. Returns True if it changed tile.
+
+        Moving out of a tile needs `maze.cost(tile)` of progress, so the
+        player is slower while it is on mud.
+        """
         self.progress += self.SPEED
-        if self.progress < 1:
-            return False
-        self.progress -= 1
 
         if self.next_direction and self._can_move(maze, self.next_direction):
             self.direction = self.next_direction
             self.next_direction = None
 
-        if self.direction and self._can_move(maze, self.direction):
-            self.pos = next_tile(maze, self.pos, self.direction)
-            self.facing = self.direction
-            self.trail.append(self.pos)
-            return True
+        if not (self.direction and self._can_move(maze, self.direction)):
+            # Stopped against a wall: do not keep piling up progress.
+            self.progress = min(self.progress, maze.cost(self.pos))
+            return False
 
-        return False
+        cost = maze.cost(self.pos)
+        if self.progress < cost:
+            return False
+        self.progress -= cost
+
+        self.pos = next_tile(maze, self.pos, self.direction)
+        self.facing = self.direction
+        self.trail.append(self.pos)
+        return True
 
     def _can_move(self, maze, direction):
         return is_free(maze, next_tile(maze, self.pos, direction))
@@ -66,6 +74,14 @@ def next_tile(maze, pos, direction):
     return row + d_row, (col + d_col) % maze.cols  # wraps around for tunnels
 
 
+def direction_to(maze, pos, neighbour):
+    """The direction that leads from `pos` to the neighbouring tile."""
+    for direction in DIRECTIONS:
+        if next_tile(maze, pos, direction) == neighbour:
+            return direction
+    return None
+
+
 def is_free(maze, pos):
     """True for floor and mud tiles outside the ghost house. Walls, the
     door and the inside of the house are not free."""
@@ -73,11 +89,3 @@ def is_free(maze, pos):
     if not 0 <= row < maze.rows:
         return False
     return maze.grid[row][col] in " ~" and pos not in maze.house
-
-
-def direction_to(maze, pos, neighbour):
-    """The direction that leads from `pos` to the neighbouring tile."""
-    for direction in DIRECTIONS:
-        if next_tile(maze, pos, direction) == neighbour:
-            return direction
-    return None
