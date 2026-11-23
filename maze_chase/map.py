@@ -20,7 +20,20 @@ def setup_board(board):
     board.create_output(color=TEXT_COLOR, background_color=BACKGROUND)
 
     board._msgbar.pack_configure(side="top")
-    board._msgbar._label.configure(anchor="center", font=(None, STATUS_FONT_SIZE, "bold"))
+    board._msgbar._label.configure(
+        anchor="center", font=(None, STATUS_FONT_SIZE, "bold")
+    )
+    board.on_start = lambda: grab_focus(board)
+
+
+def grab_focus(board):
+    """Brings the window to the front and gives it the keyboard focus, so the
+    arrow keys work without clicking on the window first (needed on macOS)."""
+    window = board._root
+    window.lift()
+    window.attributes("-topmost", True)
+    window.after(200, lambda: window.attributes("-topmost", False))
+    window.focus_force()
 
 
 def draw_maze(board, maze):
