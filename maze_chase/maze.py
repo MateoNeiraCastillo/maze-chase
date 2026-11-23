@@ -20,7 +20,7 @@ class Maze:
         self.dots = set()
         self.power_pellets = set()
         self.house = set()
-        self.player_start = None
+        start = None
 
         for row, line in enumerate(lines):
             line = line.ljust(self.cols, "#")
@@ -36,8 +36,8 @@ class Maze:
                     self.power_pellets.add(pos)
                     char = " "
                 elif char == "P":
-                    if self.player_start is None:
-                        self.player_start = pos
+                    if start is None:
+                        start = pos
                     char = " "
                 elif char == "H":
                     self.house.add(pos)
@@ -52,8 +52,7 @@ class Maze:
         if not self.house:
             raise ValueError(f"{path}: the map has no ghost house ('H').")
 
-        if self.player_start is None:
-            self.player_start = self._first_walkable_tile()
+        self.player_start = start if start is not None else self._first_walkable_tile()
 
         self.ghost_start = self._tile_above_door(path)
         self.house_slots = self._house_slots()
@@ -95,12 +94,14 @@ class Maze:
 
     def _find_intersections(self):
         """Tiles of the maze (outside the house) with 3 or 4 exits."""
+
         def walkable(pos):
             row, col = pos
             return self.grid[row][col] in " ~" and pos not in self.house
 
         return {
-            tile for tile, neighbours in self.graph.items()
+            tile
+            for tile, neighbours in self.graph.items()
             if walkable(tile) and sum(walkable(n) for n in neighbours) >= 3
         }
 
@@ -119,7 +120,11 @@ class Maze:
         rows = sorted({row for row, _ in self.house})
         middle = rows[len(rows) // 2]
         cols = sorted(col for row, col in self.house if row == middle)
-        return [(middle, cols[(len(cols) - 1) // 2]), (middle, cols[1]), (middle, cols[-2])]
+        return [
+            (middle, cols[(len(cols) - 1) // 2]),
+            (middle, cols[1]),
+            (middle, cols[-2]),
+        ]
 
     def _first_walkable_tile(self):
         """Returns the first floor or mud tile, reading from the top left."""
