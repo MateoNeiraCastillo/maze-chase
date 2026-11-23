@@ -8,24 +8,17 @@ TIE_ORDER = ["up", "left", "down", "right"]
 FRIGHTENED_SPEED = 0.5
 EYES_SPEED = 1.0
 HOUSE_SPEED = 0.5
+REGEN_TICKS = 20
 
 rng = LCG()
 
 
 class Ghost:
-    """Base class for all ghosts.
+    """Base class for the ghosts.
 
-    Every ghost moves like the player (speed accumulator, one tile at a
-    time) and never turns back unless it is in a dead end or its mode
-    changes. What it does depends on its mode (a state machine):
-
-      house      -> waits inside the house, moving up and down
-      leaving    -> walks out of the house through the door
-      scatter    -> patrols its corner (greedy, as in the original Pac-Man)
-      chase      -> depends on the ghost: each subclass has `chase_direction`
-      frightened -> moves at random (with our LCG) and can be eaten
-      eaten      -> only its eyes are left, which go back to the door (BFS)
-      entering   -> the eyes walk into the house, regenerate and leave again
+    The mode decides how the ghost moves:
+    house, leaving, scatter (greedy), chase (different for each ghost),
+    frightened (random), eaten and entering (follow BFS maps).
     """
 
     NAME = "ghost"
@@ -43,24 +36,24 @@ class Ghost:
         return self.start == self.house_tile
 
     def reset(self):
-        """Puts the ghost back at its start tile."""
+        """Back to the start tile."""
         self.pos = self.start
         self.direction: str | None = None
         self.facing = "left"
         self.progress = 0.0
         self.must_reverse = False
+        self.wait_ticks = 0
         self.mode = HOUSE if self.starts_inside else SCATTER
 
     def set_mode(self, mode, reverse=True):
-        """Changes the mode. By default the ghost turns back, which shows
-        the player that the mode has changed."""
+        """Changes the mode. By default the ghost turns around."""
         if mode != self.mode and reverse:
             self.must_reverse = True
         self.mode = mode
 
     @property
     def is_active(self):
-        """True while it chases or scatters (it can catch the player)."""
+        """True if the ghost can catch the player."""
         return self.mode in (CHASE, SCATTER)
 
     @property
@@ -78,11 +71,12 @@ class Ghost:
         return self.SPEED
 
     def update(self, maze, player):
-        """Advances the ghost one tick. Returns True if it changed tile.
-
-        Moving out of a tile needs `maze.cost(tile)` of progress, so ghosts
-        are slower while they are on mud.
-        """
+        """Moves the ghost one tick. Returns True if it changed tile.
+        After being eaten it waits REGEN_TICKS (3 s) in the house before leaving."""
+        if self.wait_ticks > 0:
+            self.wait_ticks -= 1
+            if self.wait_ticks == 0:
+                self.mode = LEAVING
         self.progress += self.speed
         cost = maze.cost(self.pos)
         if self.progress < cost:
@@ -92,7 +86,8 @@ class Ghost:
         if self.mode == EATEN and self.pos == self.routes.door:
             self.mode = ENTERING
         if self.mode == ENTERING and self.pos == self.house_tile:
-            self.mode = LEAVING
+            self.mode = HOUSE
+            self.wait_ticks = REGEN_TICKS
 
         direction = self._reverse_direction(maze)
         if direction is None:
@@ -121,7 +116,7 @@ class Ghost:
         return self.bob(maze)
 
     def _reverse_direction(self, maze):
-        """The opposite direction if the ghost has to turn back, else None."""
+        """Opposite direction if the ghost has to turn around, otherwise None."""
         if not self.must_reverse:
             return None
         self.must_reverse = False
@@ -131,15 +126,15 @@ class Ghost:
         return back if is_free(maze, next_tile(maze, self.pos, back)) else None
 
     def options(self, maze):
-        """Directions the ghost can take: free tiles, without turning back.
-        Turning back is only allowed in a dead end."""
+        """Directions the ghost can take without turning back."""
         free = [d for d in DIRECTIONS if is_free(maze, next_tile(maze, self.pos, d))]
-        forward = [d for d in free if self.direction is None or d != OPPOSITE[self.direction]]
+        forward = [
+            d for d in free if self.direction is None or d != OPPOSITE[self.direction]
+        ]
         return forward or free
 
     def greedy_direction(self, maze, target):
-        """Greedy choice (as in the original Pac-Man): the option whose next
-        tile is closest to `target` in a straight line. O(1) per decision."""
+        """Picks the direction that gets closest to the target (greedy)."""
         best, best_distance = None, None
         for direction in TIE_ORDER:
             if direction not in self.options(maze):
@@ -151,23 +146,23 @@ class Ghost:
         return best
 
     def random_direction(self, maze):
-        """A pseudo-random option, chosen with our LCG."""
+        """Picks a random direction with the LCG."""
         options = self.options(maze)
         return rng.choice(options) if options else None
 
     def follow(self, maze, distances):
-        """Moves to the neighbour with the smallest distance in a BFS
-        distance map, so it always follows a shortest path to the map's
-        start. O(1) per step."""
+        """Moves to the neighbour with the smallest distance in a BFS map."""
         best, best_distance = None, None
         for neighbour in maze.graph[self.pos]:
             distance = distances.get(neighbour)
-            if distance is not None and (best_distance is None or distance < best_distance):
+            if distance is not None and (
+                best_distance is None or distance < best_distance
+            ):
                 best, best_distance = neighbour, distance
         return direction_to(maze, self.pos, best) if best else None
 
     def bob(self, maze):
-        """Inside the house: moves up and down, turning at the house walls."""
+        """Moves up and down inside the house."""
         if self.direction not in ("up", "down"):
             self.direction = "up"
         if next_tile(maze, self.pos, self.direction) not in maze.house:
@@ -177,8 +172,7 @@ class Ghost:
         return self.direction
 
     def corner_target(self, maze):
-        """A tile just outside the map, next to this ghost's corner. It can
-        never be reached, so the ghost keeps patrolling around its corner."""
+        """A tile outside the map near the ghost's corner."""
         row = -2 if self.CORNER.startswith("top") else maze.rows + 1
         col = 0 if self.CORNER.endswith("left") else maze.cols - 1
         return row, col
@@ -188,8 +182,7 @@ class Ghost:
 
 
 class Hound(Ghost):
-    """Follows the player's trail (a bounded queue of the player's last
-    tiles). While it is not on the trail, it wanders at random."""
+    """Follows the player's trail."""
 
     NAME = "hound"
     SPEED = 0.85
@@ -204,9 +197,7 @@ class Hound(Ghost):
         return self.random_direction(maze)
 
     def _next_trail_tile(self, trail):
-        """The tile the player visited right after the hound's tile, or None
-        if the hound is not on the trail. If the player went through the same
-        tile more than once, the most recent visit is used."""
+        """Tile the player went to after the hound's tile, or None."""
         for i in range(len(trail) - 2, -1, -1):
             if trail[i] == self.pos:
                 return trail[i + 1]
@@ -214,9 +205,7 @@ class Hound(Ghost):
 
 
 class Tracker(Ghost):
-    """Takes the real shortest path to the player, found with BFS every time
-    it moves. Unlike the other ghosts it may turn back, because the shortest
-    path sometimes starts behind it."""
+    """Chases the player using the shortest path (BFS)."""
 
     NAME = "tracker"
     SPEED = 0.75
@@ -230,9 +219,7 @@ class Tracker(Ghost):
 
 
 class Strategist(Ghost):
-    """Takes the cheapest path to the player, found with Dijkstra: mud tiles
-    cost more, so it goes around them when the detour is cheaper. Like the
-    Tracker, it may turn back."""
+    """Chases the player using the cheapest path (Dijkstra), so it avoids mud."""
 
     NAME = "strategist"
     SPEED = 0.75
@@ -246,10 +233,7 @@ class Strategist(Ghost):
 
 
 class Trapper(Ghost):
-    """Cuts off the player's escape. It computes two BFS distance maps, one
-    from the player and one from itself, and goes to the intersection it can
-    reach before the player that is closest to the player. If there is none,
-    it chases the player directly with BFS."""
+    """Tries to cut off the player at an intersection it reaches first."""
 
     NAME = "trapper"
     SPEED = 0.75
@@ -263,8 +247,7 @@ class Trapper(Ghost):
         return direction_to(maze, self.pos, path[1])
 
     def interception_tile(self, maze, player):
-        """The intersection x with d_trapper(x) < d_player(x) that has the
-        smallest d_player(x), or the player's tile if there is none."""
+        """Intersection the trapper reaches before the player, closest to the player."""
         from_player = bfs_distances(maze, player.pos)
         from_trapper = bfs_distances(maze, self.pos)
 
