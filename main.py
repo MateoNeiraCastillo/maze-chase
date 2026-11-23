@@ -11,7 +11,6 @@ LEVELS_DIR = Path(__file__).resolve().parent / "levels"
 
 
 def main():
-    # All levels have the same size, so the first map gives the board size.
     first_maze = Maze(LEVELS_DIR / LEVELS[0]["map"])
 
     board = Board(first_maze.rows, first_maze.cols)

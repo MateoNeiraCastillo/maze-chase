@@ -15,22 +15,17 @@ from maze_chase.modes import (
 from maze_chase.pathfinding import HouseRoutes
 from maze_chase.player import Player
 
-TICK_MS = 150  # duration of one tick in milliseconds
+TICK_MS = 150
 
 DOT_POINTS = 10
 POWER_POINTS = 50
-FIRST_GHOST_POINTS = 200  # doubles for each ghost eaten with the same pellet
+FIRST_GHOST_POINTS = 200
 START_LIVES = 3
 
-# Dots the player must eat before each ghost in the house leaves
-# (first ghost in the queue, second, third), as in the original Pac-Man.
 RELEASE_DOTS = [0, 30, 60]
-# If the player eats nothing for this long, the next ghost leaves anyway.
 IDLE_RELEASE_SECONDS = 4
-# Pause that shows "Level N" before each level starts.
 LEVEL_PAUSE_SECONDS = 2
 
-# Keyboard key names (from tkinter) mapped to directions.
 KEYS = {"Up": "up", "Down": "down", "Left": "left", "Right": "right"}
 
 
@@ -59,20 +54,18 @@ class Game:
         self.maze = Maze(self.levels_dir / LEVELS[index]["map"])
         self.player = Player(self.maze.player_start)
 
-        # BFS maps computed once per level, used by the ghosts to go back
-        # home when eaten and to get in and out of the house.
         routes = HouseRoutes(self.maze)
         centre = self.maze.house_slots[0]
         first, *inside = LEVELS[index]["ghosts"]
-        self.ghosts = [first(self.maze.ghost_start, centre, routes)]  # starts outside
+        self.ghosts = [first(self.maze.ghost_start, centre, routes)]
         for ghost_class, slot in zip(inside, self.maze.house_slots):
-            self.ghosts.append(ghost_class(slot, slot, routes))  # waits inside
+            self.ghosts.append(ghost_class(slot, slot, routes))
 
         self.modes = ModeSchedule(LEVEL_1_SCHEDULE, TICK_MS)
         self._apply_mode(reverse=False)
         self._reset_house()
-        self.frightened_ticks = 0  # ticks left of frightened mode
-        self.ghosts_eaten = 0  # ghosts eaten with the current pellet
+        self.frightened_ticks = 0
+        self.ghosts_eaten = 0
 
         draw_maze(self.board, self.maze)
         self._draw_actors()
@@ -90,7 +83,7 @@ class Game:
         house, move the ghosts, check collisions again, redraw, check if the
         level is complete.
         """
-        if self.pause_ticks > 0:  # showing "Level N"
+        if self.pause_ticks > 0:
             self.pause_ticks -= 1
             if self.pause_ticks == 0:
                 self._show_status()
@@ -112,10 +105,8 @@ class Game:
             ghost_from = ghost.pos
             ghost.update(self.maze, self.player)
             if ghost.mode == LEAVING and ghost.pos == self.maze.ghost_start:
-                ghost.set_mode(self.modes.mode, reverse=False)  # out of the house
-            if self._collides(player_from, ghost, ghost_from) and self._hit(
-                ghost, old_positions
-            ):
+                ghost.set_mode(self.modes.mode, reverse=False)
+            if self._collides(player_from, ghost, ghost_from) and self._hit(ghost, old_positions):
                 return
 
         self._redraw(old_positions)
@@ -148,8 +139,8 @@ class Game:
         one with the number of dots the player must eat before it leaves."""
         inside = [g for g in self.ghosts if g.starts_inside]
         self.house_queue = deque(zip(inside, RELEASE_DOTS))
-        self.dots_counter = 0  # dots eaten since the last ghost left
-        self.idle_ticks = 0  # ticks since the player last ate something
+        self.dots_counter = 0
+        self.idle_ticks = 0
 
     def _update_house(self):
         """Lets the first ghost of the queue out when the player has eaten
@@ -169,11 +160,8 @@ class Game:
         """True if the ghost and the player are on the same tile, or if they
         swapped tiles in the same tick (they would pass through each other)."""
         same_tile = ghost.pos == self.player.pos
-        swapped = (
-            ghost_from is not None
-            and ghost.pos == player_from
-            and ghost_from == self.player.pos
-        )
+        swapped = (ghost_from is not None
+                   and ghost.pos == player_from and ghost_from == self.player.pos)
         return same_tile or swapped
 
     def _hit(self, ghost, old_positions):
@@ -186,7 +174,7 @@ class Game:
             self._show_status()
             return False
         if not ghost.is_active:
-            return False  # eyes and ghosts in the house are harmless
+            return False
         self._lose_life(old_positions)
         return True
 
@@ -261,7 +249,6 @@ class Game:
             return f"eyes_{ghost.facing}"
         if ghost.mode == FRIGHTENED:
             flashing = self.frightened_ticks <= seconds_to_ticks(FLASH_SECONDS)
-            # Alternates between blue and white every 2 ticks.
             if flashing and (self.frightened_ticks // 2) % 2 == 0:
                 return "frightened_flash"
             return "frightened"

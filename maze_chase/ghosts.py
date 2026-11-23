@@ -3,15 +3,12 @@ from maze_chase.modes import CHASE, EATEN, ENTERING, FRIGHTENED, HOUSE, LEAVING,
 from maze_chase.pathfinding import bfs_distances, bfs_path, dijkstra_path
 from maze_chase.player import DIRECTIONS, OPPOSITE, direction_to, is_free, next_tile
 
-# Order used to break ties when two directions are equally good
-# (the same order as in the original Pac-Man).
 TIE_ORDER = ["up", "left", "down", "right"]
 
 FRIGHTENED_SPEED = 0.5
 EYES_SPEED = 1.0
 HOUSE_SPEED = 0.5
 
-# Our own pseudo-random generator, shared by all ghosts.
 rng = LCG()
 
 
@@ -31,14 +28,14 @@ class Ghost:
       entering   -> the eyes walk into the house, regenerate and leave again
     """
 
-    NAME = "ghost"  # used for the sprite names, e.g. "hound_left"
+    NAME = "ghost"
     SPEED = 0.75
-    CORNER = "top_left"  # corner patrolled in scatter mode
+    CORNER = "top_left"
 
     def __init__(self, start, house_tile, routes):
-        self.start = start  # where it is at the start of a life
-        self.house_tile = house_tile  # where it regenerates inside the house
-        self.routes = routes  # BFS maps to move to / from the house
+        self.start = start
+        self.house_tile = house_tile
+        self.routes = routes
         self.reset()
 
     @property
@@ -92,10 +89,8 @@ class Ghost:
             return False
         self.progress -= cost
 
-        # The eyes reached the door: they go into the house.
         if self.mode == EATEN and self.pos == self.routes.door:
             self.mode = ENTERING
-        # The eyes reached their tile in the house: regenerated, they leave.
         if self.mode == ENTERING and self.pos == self.house_tile:
             self.mode = LEAVING
 
@@ -139,9 +134,7 @@ class Ghost:
         """Directions the ghost can take: free tiles, without turning back.
         Turning back is only allowed in a dead end."""
         free = [d for d in DIRECTIONS if is_free(maze, next_tile(maze, self.pos, d))]
-        forward = [
-            d for d in free if self.direction is None or d != OPPOSITE[self.direction]
-        ]
+        forward = [d for d in free if self.direction is None or d != OPPOSITE[self.direction]]
         return forward or free
 
     def greedy_direction(self, maze, target):
@@ -152,7 +145,6 @@ class Ghost:
             if direction not in self.options(maze):
                 continue
             row, col = next_tile(maze, self.pos, direction)
-            # Squared distance: same order as the real distance, no sqrt needed.
             distance = (row - target[0]) ** 2 + (col - target[1]) ** 2
             if best_distance is None or distance < best_distance:
                 best, best_distance = direction, distance
@@ -170,9 +162,7 @@ class Ghost:
         best, best_distance = None, None
         for neighbour in maze.graph[self.pos]:
             distance = distances.get(neighbour)
-            if distance is not None and (
-                best_distance is None or distance < best_distance
-            ):
+            if distance is not None and (best_distance is None or distance < best_distance):
                 best, best_distance = neighbour, distance
         return direction_to(maze, self.pos, best) if best else None
 
@@ -286,8 +276,6 @@ class Trapper(Ghost):
                 if best_distance is None or from_player[tile] < best_distance:
                     best, best_distance = tile, from_player[tile]
 
-        # Already standing on the best intersection, or none found: go for
-        # the player.
         if best is None or best == self.pos:
             return player.pos
         return best

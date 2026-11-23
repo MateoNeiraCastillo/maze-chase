@@ -46,7 +46,7 @@ def bfs_path(maze, start, goal):
 
     path = []
     tile = goal
-    while tile is not None:  # walk back from the goal using the parents
+    while tile is not None:
         path.append(tile)
         tile = parents[tile]
     path.reverse()
@@ -63,14 +63,14 @@ def dijkstra_path(maze, start, goal):
     """
     distances = {start: 0}
     parents = {start: None}
-    heap = [(0, start)]  # (distance from start, tile)
+    heap = [(0, start)]
 
     while heap:
         distance, tile = heapq.heappop(heap)
         if tile == goal:
             break
         if distance > distances[tile]:
-            continue  # an old, longer entry for this tile
+            continue
         for neighbour in maze.graph[tile]:
             if not is_free(maze, neighbour):
                 continue
@@ -85,7 +85,7 @@ def dijkstra_path(maze, start, goal):
 
     path = []
     tile = goal
-    while tile is not None:  # walk back from the goal using the parents
+    while tile is not None:
         path.append(tile)
         tile = parents[tile]
     path.reverse()
@@ -105,11 +105,8 @@ class HouseRoutes:
     def __init__(self, maze):
         self.maze = maze
         self.door = maze.ghost_start
-        # Eyes in the maze -> the tile above the door.
         self.to_door = bfs_distances(maze, self.door)
-        # Inside the house -> out through the door.
         self.out_of_house = bfs_distances(maze, self.door, in_house_area)
-        # The tile above the door -> a tile inside the house (one map per tile).
         self._into_house = {}
 
     def into_house(self, tile):

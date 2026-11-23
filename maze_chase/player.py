@@ -1,6 +1,5 @@
 from collections import deque
 
-# Row and column change for each direction.
 DIRECTIONS = {
     "up": (-1, 0),
     "down": (1, 0),
@@ -10,7 +9,7 @@ DIRECTIONS = {
 
 OPPOSITE = {"up": "down", "down": "up", "left": "right", "right": "left"}
 
-TRAIL_LENGTH = 40  # how many of the player's last tiles are remembered
+TRAIL_LENGTH = 40
 
 
 class Player:
@@ -20,7 +19,7 @@ class Player:
     applied as soon as it is possible (buffered turn).
     """
 
-    SPEED = 0.8  # tiles per tick
+    SPEED = 0.8
 
     def __init__(self, start):
         self.start = start
@@ -29,11 +28,10 @@ class Player:
     def reset(self):
         """Puts the player back at its start tile, stopped."""
         self.pos = self.start
-        self.direction: str | None = None  # current direction, None while stopped
-        self.next_direction: str | None = None  # buffered turn
-        self.facing = "left"  # direction of the sprite
-        self.progress = 0.0  # speed accumulator
-        # Last tiles visited, oldest first. When full, the oldest is dropped.
+        self.direction: str | None = None
+        self.next_direction: str | None = None
+        self.facing = "left"
+        self.progress = 0.0
         self.trail = deque([self.start], maxlen=TRAIL_LENGTH)
 
     def update(self, maze):
@@ -49,7 +47,6 @@ class Player:
             self.next_direction = None
 
         if not (self.direction and self._can_move(maze, self.direction)):
-            # Stopped against a wall: do not keep piling up progress.
             self.progress = min(self.progress, maze.cost(self.pos))
             return False
 
@@ -71,7 +68,7 @@ def next_tile(maze, pos, direction):
     """The tile reached from `pos` moving one step in `direction`."""
     d_row, d_col = DIRECTIONS[direction]
     row, col = pos
-    return row + d_row, (col + d_col) % maze.cols  # wraps around for tunnels
+    return row + d_row, (col + d_col) % maze.cols
 
 
 def direction_to(maze, pos, neighbour):

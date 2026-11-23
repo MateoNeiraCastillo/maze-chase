@@ -4,24 +4,18 @@ CHASE = "chase"
 SCATTER = "scatter"
 FRIGHTENED = "frightened"
 EATEN = "eaten"
-HOUSE = "house"  # waiting inside the house
-LEAVING = "leaving"  # walking out of the house
-ENTERING = "entering"  # eyes walking into the house to regenerate
+HOUSE = "house"
+LEAVING = "leaving"
+ENTERING = "entering"
 
 FRIGHTENED_SECONDS = 6
-FLASH_SECONDS = 2  # the last seconds of frightened mode, flashing
+FLASH_SECONDS = 2
 
-# (mode, seconds) pairs from the original Pac-Man, level 1.
-# None means the mode lasts forever.
 LEVEL_1_SCHEDULE = [
-    (SCATTER, 7),
-    (CHASE, 20),
-    (SCATTER, 7),
-    (CHASE, 20),
-    (SCATTER, 5),
-    (CHASE, 20),
-    (SCATTER, 5),
-    (CHASE, None),
+    (SCATTER, 7), (CHASE, 20),
+    (SCATTER, 7), (CHASE, 20),
+    (SCATTER, 5), (CHASE, 20),
+    (SCATTER, 5), (CHASE, None),
 ]
 
 
@@ -44,7 +38,7 @@ class ModeSchedule:
 
     def tick(self):
         """Advances one tick. Returns True if the mode changed."""
-        if self.ticks_left is None:  # the last mode lasts forever
+        if self.ticks_left is None:
             return False
         self.ticks_left -= 1
         if self.ticks_left > 0:

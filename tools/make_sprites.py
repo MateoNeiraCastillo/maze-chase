@@ -3,13 +3,12 @@
 Run it from the project root:  python3 tools/make_sprites.py
 Requires Pillow (pip install pillow). The game itself does not need Pillow.
 """
-
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-TILE = 24  # final sprite size in pixels
-SCALE = 4  # drawn 4x bigger and shrunk, for smooth edges
+TILE = 24
+SCALE = 4
 S = TILE * SCALE
 
 BACKGROUND = "#05060F"
@@ -33,7 +32,6 @@ FLASH_FACE = "#E5383B"
 
 IMG_DIR = Path(__file__).resolve().parent.parent / "img"
 
-# Bit used for each neighbour that is also a wall.
 UP, RIGHT, DOWN, LEFT = 1, 2, 4, 8
 
 
@@ -88,9 +86,8 @@ def make_mud():
     image, draw = new_tile(MUD)
     r = 2 * SCALE
     for x, y in ((6, 6), (16, 9), (9, 17), (19, 19)):
-        draw.ellipse(
-            [x * SCALE - r, y * SCALE - r, x * SCALE + r, y * SCALE + r], fill=MUD_SPOTS
-        )
+        draw.ellipse([x * SCALE - r, y * SCALE - r, x * SCALE + r, y * SCALE + r],
+                     fill=MUD_SPOTS)
     save(image, "mud")
 
 
@@ -98,38 +95,26 @@ def make_player(direction, mouth_angle):
     """The player: a yellow circle with its mouth facing `direction`."""
     image, draw = new_tile()
     margin = 2 * SCALE
-    draw.pieslice(
-        [margin, margin, S - margin, S - margin],
-        start=mouth_angle + 35,
-        end=mouth_angle - 35 + 360,
-        fill=PLAYER,
-    )
+    draw.pieslice([margin, margin, S - margin, S - margin],
+                  start=mouth_angle + 35, end=mouth_angle - 35 + 360, fill=PLAYER)
     save(image, f"player_{direction}")
 
 
 def draw_ghost_body(draw, color):
     """The ghost silhouette: a round head, a body and a wavy bottom."""
-    m = 2 * SCALE  # margin around the body
+    m = 2 * SCALE
     top, bottom = m, S - m
     left, right = m, S - m
     radius = (right - left) / 2
 
-    # Head (half circle) and body.
     draw.pieslice([left, top, right, top + 2 * radius], start=180, end=360, fill=color)
     draw.rectangle([left, top + radius, right, bottom - 3 * SCALE], fill=color)
 
-    # Wavy bottom made of three triangles.
     width = (right - left) / 3
     for i in range(3):
         x = left + i * width
-        draw.polygon(
-            [
-                (x, bottom - 3 * SCALE),
-                (x + width, bottom - 3 * SCALE),
-                (x + width / 2, bottom),
-            ],
-            fill=color,
-        )
+        draw.polygon([(x, bottom - 3 * SCALE), (x + width, bottom - 3 * SCALE),
+                      (x + width / 2, bottom)], fill=color)
 
 
 def draw_eyes(draw, d_x, d_y):
@@ -165,9 +150,7 @@ def make_frightened(name, body, face):
     r = 1.8 * SCALE
     for eye_x in (S * 0.38, S * 0.62):
         draw.ellipse([eye_x - r, S * 0.40 - r, eye_x + r, S * 0.40 + r], fill=face)
-    mouth = [
-        (S * (0.25 + 0.1 * i), S * (0.66 if i % 2 == 0 else 0.60)) for i in range(6)
-    ]
+    mouth = [(S * (0.25 + 0.1 * i), S * (0.66 if i % 2 == 0 else 0.60)) for i in range(6)]
     draw.line(mouth, fill=face, width=int(1.5 * SCALE))
     save(image, name)
 
@@ -180,15 +163,9 @@ if __name__ == "__main__":
     make_power()
     make_door()
     make_mud()
-    # Angles start at 3 o'clock and grow clockwise.
     for direction, angle in (("right", 0), ("down", 90), ("left", 180), ("up", 270)):
         make_player(direction, angle)
-    for direction, d_x, d_y in (
-        ("up", 0, -1),
-        ("down", 0, 1),
-        ("left", -1, 0),
-        ("right", 1, 0),
-    ):
+    for direction, d_x, d_y in (("up", 0, -1), ("down", 0, 1), ("left", -1, 0), ("right", 1, 0)):
         make_ghost("hound", HOUND, direction, d_x, d_y)
         make_ghost("tracker", TRACKER, direction, d_x, d_y)
         make_ghost("strategist", STRATEGIST, direction, d_x, d_y)

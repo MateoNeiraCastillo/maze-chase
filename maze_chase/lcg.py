@@ -11,11 +11,11 @@ class LCG:
 
     A = 1664525
     C = 1013904223
-    M = 2**32
+    M = 2 ** 32
 
     def __init__(self, seed=None):
         if seed is None:
-            seed = int(time.time() * 1000)  # a different game every time
+            seed = int(time.time() * 1000)
         self.state = seed % self.M
 
     def next(self):
