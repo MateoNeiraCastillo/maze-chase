@@ -27,6 +27,9 @@ IDLE_RELEASE_SECONDS = 4
 LEVEL_PAUSE_SECONDS = 2
 
 KEYS = {"Up": "up", "Down": "down", "Left": "left", "Right": "right"}
+PAUSE_KEYS = {"p", "P"}
+RESTART_KEYS = {"r", "R"}
+QUIT_KEY = "Escape"
 
 
 def seconds_to_ticks(seconds):
@@ -39,13 +42,18 @@ class Game:
     def __init__(self, board, levels_dir):
         self.board = board
         self.levels_dir = levels_dir
-        self.score = 0
-        self.lives = START_LIVES
-        self._start_level(0)
-
         board.on_key_press = self.on_key_press
         board.on_timer = self.tick
-        board.start_timer(TICK_MS)
+        self._new_game()
+
+    def _new_game(self):
+        """Starts a new game from level 1, with no points and all the lives."""
+        self.score = 0
+        self.lives = START_LIVES
+        self.paused = False
+        self.over = False
+        self._start_level(0)
+        self.board.start_timer(TICK_MS)
 
     def _start_level(self, index):
         """Loads level `index` from the LEVELS table. The score and the
@@ -73,8 +81,29 @@ class Game:
         self.board.print(f"Level {index + 1}")
 
     def on_key_press(self, key):
-        if key in KEYS:
+        """Arrows move the player, P pauses, R restarts and Escape quits."""
+        if key == QUIT_KEY:
+            self.board.close()
+        elif key in RESTART_KEYS:
+            self._new_game()
+        elif key in PAUSE_KEYS and not self.over:
+            self._toggle_pause()
+        elif key in KEYS and not self.paused:
             self.player.next_direction = KEYS[key]
+
+    def _toggle_pause(self):
+        """Stops or resumes the game. While paused the status bar says so."""
+        self.paused = not self.paused
+        if self.paused:
+            self.board.print("Paused   (P to continue)")
+        else:
+            self._show_status()
+
+    def _end_game(self, message):
+        """Stops the game and shows the final message."""
+        self.over = True
+        self.board.stop_timer()
+        self.board.print(f"{message}   Score: {self.score}   (R to play again)")
 
     def tick(self):
         """One step of the game, called by the board timer.
@@ -83,6 +112,8 @@ class Game:
         house, move the ghosts, check collisions again, redraw, check if the
         level is complete.
         """
+        if self.paused:
+            return
         if self.pause_ticks > 0:
             self.pause_ticks -= 1
             if self.pause_ticks == 0:
@@ -106,7 +137,9 @@ class Game:
             ghost.update(self.maze, self.player)
             if ghost.mode == LEAVING and ghost.pos == self.maze.ghost_start:
                 ghost.set_mode(self.modes.mode, reverse=False)
-            if self._collides(player_from, ghost, ghost_from) and self._hit(ghost, old_positions):
+            if self._collides(player_from, ghost, ghost_from) and self._hit(
+                ghost, old_positions
+            ):
                 return
 
         self._redraw(old_positions)
@@ -119,8 +152,7 @@ class Game:
         if self.level + 1 < len(LEVELS):
             self._start_level(self.level + 1)
         else:
-            self.board.stop_timer()
-            self.board.print(f"You win!   Score: {self.score}")
+            self._end_game("You win!")
 
     def _update_modes(self):
         """Frightened mode pauses the chase/scatter schedule. When it ends,
@@ -160,8 +192,11 @@ class Game:
         """True if the ghost and the player are on the same tile, or if they
         swapped tiles in the same tick (they would pass through each other)."""
         same_tile = ghost.pos == self.player.pos
-        swapped = (ghost_from is not None
-                   and ghost.pos == player_from and ghost_from == self.player.pos)
+        swapped = (
+            ghost_from is not None
+            and ghost.pos == player_from
+            and ghost_from == self.player.pos
+        )
         return same_tile or swapped
 
     def _hit(self, ghost, old_positions):
@@ -192,8 +227,7 @@ class Game:
         self._redraw(old_positions)
 
         if self.lives == 0:
-            self.board.stop_timer()
-            self.board.print(f"Game Over   Score: {self.score}")
+            self._end_game("Game Over")
         else:
             self._show_status()
 
